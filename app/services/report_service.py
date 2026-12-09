@@ -52,8 +52,8 @@ def generate_weekly(start: date | None = None) -> dict:
 
     facts = {
         "week": f"{start} to {end}",
-        "revenue": cur["revenue"],
-        "revenue_prev_week": prev["revenue"],
+        "revenue": _fmt_inr(cur["revenue"]),
+        "revenue_prev_week": _fmt_inr(prev["revenue"]),
         "gross_margin_pct": cur["gross_margin_pct"],
         "gross_margin_pct_prev": prev["gross_margin_pct"],
         "on_time_pct": cur["on_time_pct"],
@@ -71,7 +71,7 @@ def generate_weekly(start: date | None = None) -> dict:
             f"Weekly supply-chain facts: {facts}\nWrite the weekly executive summary.",
             ReportText,
             tier="strong",
-            system="You are FlowSight's reporting agent. Use only these numbers.",
+            system="You are FlowSight's reporting agent. Use only these numbers. All money is Indian rupees: write it exactly as given (with the ₹ sign), never use $.",
         )
         text, cached = res.data, res.cached
     except llm.LlmUnavailableError:

@@ -1,0 +1,352 @@
+[
+  {
+    "id": "q01",
+    "question": "Which 3 suppliers had the most late shipments among shipments shipped in Q3 2026 (July to September)? Show supplier name and number of late shipments.",
+    "correct": true,
+    "seconds": 10.6,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH late_q3 AS (SELECT s.supplier_id, COUNT(*) AS late_shipments FROM shipments AS s WHERE s.ship_date >= '2026-07-01' AND s.ship_date <= '2026-09-30' AND s.is_late = TRUE GROUP BY s.supplier_id) SELECT sup.name AS supplier_name, lq.late_shipments FROM late_q3 AS lq JOIN suppliers AS sup ON sup.supplier_id = lq.supplier_id ORDER BY lq.late_shipments DESC LIMIT 3",
+    "reference_sql": "SELECT sup.name, COUNT(*) FROM shipments s JOIN suppliers sup ON sup.supplier_id=s.supplier_id WHERE s.ship_date BETWEEN '2026-07-01' AND '2026-09-30' AND s.is_late GROUP BY sup.name ORDER BY 2 DESC LIMIT 3"
+  },
+  {
+    "id": "q02",
+    "question": "What was the total revenue in October 2026?",
+    "correct": true,
+    "seconds": 7.0,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "SELECT ROUND(CAST(SUM(finance.revenue) AS DECIMAL), 2) AS total_revenue FROM finance WHERE finance.order_date >= CAST('2026-10-01' AS DATE) AND finance.order_date <= CAST('2026-10-31' AS DATE) LIMIT 200",
+    "reference_sql": "SELECT SUM(revenue) FROM finance WHERE order_date BETWEEN '2026-10-01' AND '2026-10-31'"
+  },
+  {
+    "id": "q03",
+    "question": "What is the overall gross margin percentage across all orders?",
+    "correct": true,
+    "seconds": 11.7,
+    "sql_attempts": 2,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "SELECT ROUND((SUM(finance.gross_margin) / NULLIF(SUM(finance.revenue), 0)) * 100, 2) AS gross_margin_pct FROM finance LIMIT 200",
+    "reference_sql": "SELECT 100.0*SUM(gross_margin)/SUM(revenue) FROM finance"
+  },
+  {
+    "id": "q04",
+    "question": "Rank the carriers by late-shipment rate in percent, worst first (delivered shipments only).",
+    "correct": true,
+    "seconds": 7.8,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH delivered_shipments AS (SELECT s.carrier, s.is_late FROM shipments AS s JOIN orders AS o ON s.order_id = o.order_id WHERE s.status = 'delivered' AND s.is_late IS NOT NULL AND s.ship_date >= CAST('2025-12-01' AS DATE) AND s.ship_date < CAST('2026-12-01' AS DATE)) SELECT carrier, ROUND(CAST(100 * AVG(CAST(is_late AS INT)) AS DECIMAL), 2) AS late_rate_pct FROM delivered_shipments GROUP BY carrier ORDER BY late_rate_pct DESC LIMIT 50",
+    "reference_sql": "SELECT carrier, 100.0*AVG(is_late::int) FROM shipments WHERE is_late IS NOT NULL GROUP BY carrier ORDER BY 2 DESC"
+  },
+  {
+    "id": "q05",
+    "question": "How many orders were cancelled in total?",
+    "correct": true,
+    "seconds": 6.8,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "SELECT COUNT(*) AS cancelled_orders FROM orders WHERE status = 'cancelled' LIMIT 200",
+    "reference_sql": "SELECT COUNT(*) FROM orders WHERE status='cancelled'"
+  },
+  {
+    "id": "q06",
+    "question": "Which 5 products had the highest revenue in November 2026? Show product name and revenue.",
+    "correct": true,
+    "seconds": 7.6,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH nov_fin AS (SELECT f.order_id, f.revenue, o.product_id FROM finance AS f JOIN orders AS o ON f.order_id = o.order_id WHERE o.order_date >= '2026-11-01' AND o.order_date <= '2026-11-30') SELECT p.name AS product_name, ROUND(CAST(SUM(nov_fin.revenue) AS DECIMAL), 2) AS revenue FROM nov_fin JOIN products AS p ON nov_fin.product_id = p.product_id GROUP BY p.name ORDER BY revenue DESC LIMIT 5",
+    "reference_sql": "SELECT p.name, SUM(f.revenue) FROM finance f JOIN orders o ON o.order_id=f.order_id JOIN products p ON p.product_id=o.product_id WHERE f.order_date BETWEEN '2026-11-01' AND '2026-11-30' GROUP BY p.name ORDER BY 2 DESC LIMIT 5"
+  },
+  {
+    "id": "q07",
+    "question": "How many shipments did each warehouse send out? Show warehouse code and count, highest first.",
+    "correct": true,
+    "seconds": 10.7,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "SELECT w.code AS warehouse_code, COUNT(s.shipment_id) AS shipment_count FROM shipments AS s JOIN warehouses AS w ON s.warehouse_id = w.warehouse_id WHERE s.ship_date >= '2025-12-01' AND s.ship_date <= '2026-11-30' GROUP BY w.code ORDER BY shipment_count DESC LIMIT 50",
+    "reference_sql": "SELECT w.code, COUNT(*) FROM shipments s JOIN warehouses w ON w.warehouse_id=s.warehouse_id GROUP BY w.code ORDER BY 2 DESC"
+  },
+  {
+    "id": "q08",
+    "question": "What is the late-shipment rate in percent for each region (delivered shipments only)?",
+    "correct": true,
+    "seconds": 28.0,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH delivered AS (SELECT shipments.region, shipments.is_late FROM shipments WHERE shipments.status = 'delivered' AND shipments.is_late IS NOT NULL) SELECT delivered.region, ROUND(100 * CAST(AVG(CAST(delivered.is_late AS INT)) AS DECIMAL), 2) AS late_rate_pct FROM delivered GROUP BY delivered.region ORDER BY late_rate_pct DESC LIMIT 200",
+    "reference_sql": "SELECT region, 100.0*AVG(is_late::int) FROM shipments WHERE is_late IS NOT NULL GROUP BY region"
+  },
+  {
+    "id": "q09",
+    "question": "What share of delivered orders were returned, in percent, for each product category? Highest first.",
+    "correct": true,
+    "seconds": 12.9,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH delivered AS (SELECT o.order_id, p.category, o.is_returned FROM orders AS o JOIN products AS p ON o.product_id = p.product_id WHERE o.status = 'delivered' AND o.order_date >= '2025-12-01' AND o.order_date <= '2026-11-30') SELECT category, ROUND(CAST(100.0 * CAST(SUM(CASE WHEN is_returned THEN 1 ELSE 0 END) AS DECIMAL) / COUNT(*) AS DECIMAL), 2) AS returned_rate_pct FROM delivered GROUP BY category ORDER BY returned_rate_pct DESC LIMIT 200",
+    "reference_sql": "SELECT p.category, 100.0*AVG(o.is_returned::int) FROM orders o JOIN products p ON p.product_id=o.product_id WHERE o.status='delivered' GROUP BY p.category ORDER BY 2 DESC"
+  },
+  {
+    "id": "q10",
+    "question": "Show monthly revenue for January to June 2026.",
+    "correct": true,
+    "seconds": 8.2,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH monthly_rev AS (SELECT CAST(DATE_TRUNC('MONTH', finance.order_date) AS DATE) AS month, ROUND(CAST(SUM(finance.revenue) AS DECIMAL), 2) AS revenue FROM finance WHERE finance.order_date >= '2026-01-01' AND finance.order_date <= '2026-06-30' GROUP BY DATE_TRUNC('MONTH', finance.order_date)) SELECT month, revenue FROM monthly_rev ORDER BY month LIMIT 200",
+    "reference_sql": "SELECT DATE_TRUNC('month', order_date)::date, SUM(revenue) FROM finance WHERE order_date BETWEEN '2026-01-01' AND '2026-06-30' GROUP BY 1 ORDER BY 1"
+  },
+  {
+    "id": "q11",
+    "question": "What is the average delay in days of late shipments, per carrier?",
+    "correct": true,
+    "seconds": 14.0,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "SELECT s.carrier, ROUND(CAST(AVG(s.delay_days) AS DECIMAL), 2) AS avg_delay_days FROM shipments AS s WHERE s.is_late = TRUE AND s.ship_date >= CAST('2025-12-01' AS DATE) AND s.ship_date <= CAST('2026-11-30' AS DATE) GROUP BY s.carrier ORDER BY avg_delay_days DESC LIMIT 200",
+    "reference_sql": "SELECT carrier, AVG(delay_days) FROM shipments WHERE is_late GROUP BY carrier"
+  },
+  {
+    "id": "q12",
+    "question": "How many product and warehouse combinations are out of stock on the latest inventory snapshot?",
+    "correct": true,
+    "seconds": 10.7,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH latest_snapshot AS (SELECT MAX(snapshot_date) AS max_date FROM inventory) SELECT COUNT(*) AS out_of_stock_combinations FROM inventory AS i JOIN latest_snapshot AS ls ON i.snapshot_date = ls.max_date WHERE i.stock_on_hand = 0 LIMIT 200",
+    "reference_sql": "SELECT COUNT(*) FROM inventory WHERE snapshot_date=(SELECT MAX(snapshot_date) FROM inventory) AND stock_on_hand=0"
+  },
+  {
+    "id": "q13",
+    "question": "Which 3 suppliers have the most stock lines at or below reorder level on the latest inventory snapshot? Show supplier name and count.",
+    "correct": true,
+    "seconds": 8.9,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH latest_inventory AS (SELECT * FROM inventory WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM inventory)) SELECT s.name AS supplier_name, COUNT(*) AS stock_line_count FROM latest_inventory AS i JOIN products AS p ON i.product_id = p.product_id JOIN suppliers AS s ON p.supplier_id = s.supplier_id WHERE i.stock_on_hand <= i.reorder_level GROUP BY s.name ORDER BY stock_line_count DESC LIMIT 3",
+    "reference_sql": "SELECT sup.name, COUNT(*) FROM inventory i JOIN products p ON p.product_id=i.product_id JOIN suppliers sup ON sup.supplier_id=p.supplier_id WHERE i.snapshot_date=(SELECT MAX(snapshot_date) FROM inventory) AND i.stock_on_hand<=i.reorder_level GROUP BY sup.name ORDER BY 2 DESC LIMIT 3"
+  },
+  {
+    "id": "q14",
+    "question": "What is the total revenue by customer region?",
+    "correct": true,
+    "seconds": 15.4,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH filtered AS (SELECT o.customer_region, f.revenue FROM finance AS f JOIN orders AS o ON f.order_id = o.order_id WHERE o.order_date >= '2025-12-01' AND o.order_date <= '2026-11-30') SELECT customer_region, ROUND(CAST(SUM(revenue) AS DECIMAL), 2) AS total_revenue FROM filtered GROUP BY customer_region ORDER BY total_revenue DESC LIMIT 200",
+    "reference_sql": "SELECT o.customer_region, SUM(f.revenue) FROM finance f JOIN orders o ON o.order_id=f.order_id GROUP BY o.customer_region"
+  },
+  {
+    "id": "q15",
+    "question": "Rank the product categories by gross margin percentage, highest first.",
+    "correct": true,
+    "seconds": 10.7,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH cat_metrics AS (SELECT p.category, ROUND(CAST(SUM(f.revenue) AS DECIMAL), 2) AS revenue, ROUND(CAST(SUM(f.gross_margin) AS DECIMAL), 2) AS gross_margin, ROUND(100 * CAST(SUM(f.gross_margin) AS DECIMAL) / NULLIF(SUM(f.revenue), 0), 2) AS gross_margin_pct FROM finance AS f JOIN orders AS o ON f.order_id = o.order_id JOIN products AS p ON o.product_id = p.product_id WHERE f.order_date >= '2025-12-01' AND f.order_date <= '2026-11-30' GROUP BY p.category) SELECT category, revenue, gross_margin, gross_margin_pct FROM cat_metrics ORDER BY gross_margin_pct DESC LIMIT 50",
+    "reference_sql": "SELECT p.category, 100.0*SUM(f.gross_margin)/SUM(f.revenue) FROM finance f JOIN orders o ON o.order_id=f.order_id JOIN products p ON p.product_id=o.product_id GROUP BY p.category ORDER BY 2 DESC"
+  },
+  {
+    "id": "q16",
+    "question": "How many orders were placed in October 2026 and in November 2026, including cancelled ones? Show month and count.",
+    "correct": true,
+    "seconds": 13.5,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH monthly_orders AS (SELECT CAST(DATE_TRUNC('MONTH', orders.order_date) AS DATE) AS month, COUNT(*) AS order_count FROM orders WHERE orders.order_date >= '2026-10-01' AND orders.order_date <= '2026-11-30' GROUP BY month) SELECT month, order_count FROM monthly_orders ORDER BY month LIMIT 200",
+    "reference_sql": "SELECT DATE_TRUNC('month', order_date)::date, COUNT(*) FROM orders WHERE order_date BETWEEN '2026-10-01' AND '2026-11-30' GROUP BY 1 ORDER BY 1"
+  },
+  {
+    "id": "q17",
+    "question": "What is the average order value in rupees for orders from 1 January 2026 onwards?",
+    "correct": true,
+    "seconds": 15.3,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "SELECT ROUND(CAST(AVG(finance.revenue) AS DECIMAL), 2) AS avg_order_value FROM finance WHERE finance.order_date >= CAST('2026-01-01' AS DATE) AND finance.order_date <= CAST('2026-11-30' AS DATE) LIMIT 200",
+    "reference_sql": "SELECT AVG(revenue) FROM finance WHERE order_date >= '2026-01-01'"
+  },
+  {
+    "id": "q18",
+    "question": "Who are the top 3 suppliers by total revenue? Show supplier name and revenue.",
+    "correct": true,
+    "seconds": 14.0,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH rev AS (SELECT s.name AS supplier_name, ROUND(CAST(SUM(f.revenue) AS DECIMAL), 2) AS revenue FROM finance AS f JOIN shipments AS sh ON sh.order_id = f.order_id JOIN suppliers AS s ON s.supplier_id = sh.supplier_id WHERE f.order_date >= '2025-12-01' AND f.order_date <= '2026-11-30' GROUP BY s.name) SELECT supplier_name, revenue FROM rev ORDER BY revenue DESC LIMIT 3",
+    "reference_sql": "SELECT sup.name, SUM(f.revenue) FROM finance f JOIN orders o ON o.order_id=f.order_id JOIN products p ON p.product_id=o.product_id JOIN suppliers sup ON sup.supplier_id=p.supplier_id GROUP BY sup.name ORDER BY 2 DESC LIMIT 3"
+  },
+  {
+    "id": "q19",
+    "question": "Show on-time delivery percentage by shipping month (delivered shipments only), lowest first.",
+    "correct": true,
+    "seconds": 25.0,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH delivered_shipments AS (SELECT s.shipment_id, CAST(DATE_TRUNC('MONTH', s.ship_date) AS DATE) AS shipping_month, s.is_late FROM shipments AS s JOIN orders AS o ON o.order_id = s.order_id WHERE o.status = 'delivered' AND s.ship_date >= CAST('2025-12-01' AS DATE) AND s.ship_date <= CAST('2026-11-30' AS DATE) AND s.is_late IS NOT NULL) SELECT shipping_month, ROUND(CAST((100 - 100 * AVG(CAST(is_late AS INT))) AS DECIMAL), 2) AS on_time_delivery_pct FROM delivered_shipments GROUP BY shipping_month ORDER BY on_time_delivery_pct ASC LIMIT 200",
+    "reference_sql": "SELECT DATE_TRUNC('month', ship_date)::date, 100.0*(1-AVG(is_late::int)) FROM shipments WHERE is_late IS NOT NULL GROUP BY 1 ORDER BY 2 ASC"
+  },
+  {
+    "id": "q20",
+    "question": "How many late shipments did Pioneer Distributors have among shipments shipped in September 2026?",
+    "correct": true,
+    "seconds": 9.5,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH target_shipments AS (SELECT s.shipment_id FROM shipments AS s JOIN suppliers AS sup ON s.supplier_id = sup.supplier_id WHERE sup.name = 'Pioneer Distributors' AND s.ship_date >= CAST('2026-09-01' AS DATE) AND s.ship_date <= CAST('2026-09-30' AS DATE) AND s.is_late = TRUE) SELECT COUNT(*) AS late_shipments FROM target_shipments LIMIT 200",
+    "reference_sql": "SELECT COUNT(*) FROM shipments s JOIN suppliers sup ON sup.supplier_id=s.supplier_id WHERE sup.name='Pioneer Distributors' AND s.is_late AND s.ship_date BETWEEN '2026-09-01' AND '2026-09-30'"
+  },
+  {
+    "id": "q21",
+    "question": "What was the average discount percentage on orders placed in November 2026?",
+    "correct": true,
+    "seconds": 9.2,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "SELECT ROUND(CAST(AVG(o.discount_pct) AS DECIMAL), 2) AS avg_discount_pct FROM orders AS o WHERE o.order_date >= '2026-11-01' AND o.order_date <= '2026-11-30' LIMIT 200",
+    "reference_sql": "SELECT AVG(discount_pct) FROM orders WHERE order_date BETWEEN '2026-11-01' AND '2026-11-30'"
+  },
+  {
+    "id": "q22",
+    "question": "Which 5 products have the largest total stock across all warehouses on the latest inventory snapshot? Show product name and units.",
+    "correct": true,
+    "seconds": 12.1,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH latest_inventory AS (SELECT * FROM inventory WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM inventory)) SELECT p.name AS product_name, SUM(li.stock_on_hand) AS total_stock FROM latest_inventory AS li JOIN products AS p ON p.product_id = li.product_id GROUP BY p.name ORDER BY total_stock DESC LIMIT 5",
+    "reference_sql": "SELECT p.name, SUM(i.stock_on_hand) FROM inventory i JOIN products p ON p.product_id=i.product_id WHERE i.snapshot_date=(SELECT MAX(snapshot_date) FROM inventory) GROUP BY p.name ORDER BY 2 DESC LIMIT 5"
+  },
+  {
+    "id": "q23",
+    "question": "What is the total shipping cost by carrier?",
+    "correct": true,
+    "seconds": 7.2,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH joined AS (SELECT s.carrier, f.shipping_cost FROM shipments AS s JOIN finance AS f ON f.order_id = s.order_id) SELECT carrier, ROUND(CAST(SUM(shipping_cost) AS DECIMAL), 2) AS total_shipping_cost FROM joined GROUP BY carrier ORDER BY total_shipping_cost DESC LIMIT 200",
+    "reference_sql": "SELECT s.carrier, SUM(f.shipping_cost) FROM finance f JOIN shipments s ON s.order_id=f.order_id GROUP BY s.carrier"
+  },
+  {
+    "id": "q24",
+    "question": "How many shipments are currently in transit?",
+    "correct": true,
+    "seconds": 10.1,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "SELECT COUNT(*) AS shipments_in_transit FROM shipments WHERE status = 'in_transit' LIMIT 200",
+    "reference_sql": "SELECT COUNT(*) FROM shipments WHERE status='in_transit'"
+  },
+  {
+    "id": "q25",
+    "question": "Which 3 supplier categories have the highest late-shipment rate in percent (delivered shipments only)?",
+    "correct": true,
+    "seconds": 8.1,
+    "sql_attempts": 1,
+    "models": [
+      "groq:openai/gpt-oss-120b",
+      "groq:openai/gpt-oss-20b"
+    ],
+    "reason": "",
+    "agent_sql": "WITH delivered AS (SELECT s.shipment_id, s.supplier_id, s.is_late FROM shipments AS s JOIN orders AS o ON s.order_id = o.order_id WHERE o.status = 'delivered' AND o.order_date >= '2025-12-01' AND o.order_date < '2026-12-01' AND s.is_late IS NOT NULL) SELECT sup.category, ROUND(100 * CAST(AVG(CAST(delivered.is_late AS INT)) AS DECIMAL), 2) AS late_rate_pct FROM delivered JOIN suppliers AS sup ON delivered.supplier_id = sup.supplier_id GROUP BY sup.category ORDER BY late_rate_pct DESC LIMIT 3",
+    "reference_sql": "SELECT sup.category, 100.0*AVG(s.is_late::int) FROM shipments s JOIN suppliers sup ON sup.supplier_id=s.supplier_id WHERE s.is_late IS NOT NULL GROUP BY sup.category ORDER BY 2 DESC LIMIT 3"
+  }
+]

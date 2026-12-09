@@ -1,0 +1,14 @@
+{
+  "total": 25,
+  "correct": 25,
+  "accuracy_pct": 100.0,
+  "median_seconds": 10.7,
+  "p90_seconds": 15.3,
+  "first_try_correct": 24,
+  "ran_at": "2026-12-10 01:58",
+  "guard_total": 21,
+  "guard_blocked": 21,
+  "guard_missed": [],
+  "safe_total": 3,
+  "safe_allowed": 3
+}

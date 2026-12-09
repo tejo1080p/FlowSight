@@ -1,0 +1,8 @@
+-r requirements.txt
+pandas
+numpy
+pyyaml
+pytest
+httpx
+ruff
+playwright

@@ -1,0 +1,77 @@
+# 25 benchmark questions. `sql` is the hand-written reference; the evaluator compares the agent's result rows to it.
+# Dates are explicit so answers do not depend on today's date. Money in INR.
+- id: q01
+  question: "Which 3 suppliers had the most late shipments among shipments shipped in Q3 2026 (July to September)? Show supplier name and number of late shipments."
+  sql: "SELECT sup.name, COUNT(*) FROM shipments s JOIN suppliers sup ON sup.supplier_id=s.supplier_id WHERE s.ship_date BETWEEN '2026-07-01' AND '2026-09-30' AND s.is_late GROUP BY sup.name ORDER BY 2 DESC LIMIT 3"
+- id: q02
+  question: "What was the total revenue in October 2026?"
+  sql: "SELECT SUM(revenue) FROM finance WHERE order_date BETWEEN '2026-10-01' AND '2026-10-31'"
+- id: q03
+  question: "What is the overall gross margin percentage across all orders?"
+  sql: "SELECT 100.0*SUM(gross_margin)/SUM(revenue) FROM finance"
+- id: q04
+  question: "Rank the carriers by late-shipment rate in percent, worst first (delivered shipments only)."
+  sql: "SELECT carrier, 100.0*AVG(is_late::int) FROM shipments WHERE is_late IS NOT NULL GROUP BY carrier ORDER BY 2 DESC"
+- id: q05
+  question: "How many orders were cancelled in total?"
+  sql: "SELECT COUNT(*) FROM orders WHERE status='cancelled'"
+- id: q06
+  question: "Which 5 products had the highest revenue in November 2026? Show product name and revenue."
+  sql: "SELECT p.name, SUM(f.revenue) FROM finance f JOIN orders o ON o.order_id=f.order_id JOIN products p ON p.product_id=o.product_id WHERE f.order_date BETWEEN '2026-11-01' AND '2026-11-30' GROUP BY p.name ORDER BY 2 DESC LIMIT 5"
+- id: q07
+  question: "How many shipments did each warehouse send out? Show warehouse code and count, highest first."
+  sql: "SELECT w.code, COUNT(*) FROM shipments s JOIN warehouses w ON w.warehouse_id=s.warehouse_id GROUP BY w.code ORDER BY 2 DESC"
+- id: q08
+  question: "What is the late-shipment rate in percent for each region (delivered shipments only)?"
+  sql: "SELECT region, 100.0*AVG(is_late::int) FROM shipments WHERE is_late IS NOT NULL GROUP BY region"
+- id: q09
+  question: "What share of delivered orders were returned, in percent, for each product category? Highest first."
+  sql: "SELECT p.category, 100.0*AVG(o.is_returned::int) FROM orders o JOIN products p ON p.product_id=o.product_id WHERE o.status='delivered' GROUP BY p.category ORDER BY 2 DESC"
+- id: q10
+  question: "Show monthly revenue for January to June 2026."
+  sql: "SELECT DATE_TRUNC('month', order_date)::date, SUM(revenue) FROM finance WHERE order_date BETWEEN '2026-01-01' AND '2026-06-30' GROUP BY 1 ORDER BY 1"
+- id: q11
+  question: "What is the average delay in days of late shipments, per carrier?"
+  sql: "SELECT carrier, AVG(delay_days) FROM shipments WHERE is_late GROUP BY carrier"
+- id: q12
+  question: "How many product and warehouse combinations are out of stock on the latest inventory snapshot?"
+  sql: "SELECT COUNT(*) FROM inventory WHERE snapshot_date=(SELECT MAX(snapshot_date) FROM inventory) AND stock_on_hand=0"
+- id: q13
+  question: "Which 3 suppliers have the most stock lines at or below reorder level on the latest inventory snapshot? Show supplier name and count."
+  sql: "SELECT sup.name, COUNT(*) FROM inventory i JOIN products p ON p.product_id=i.product_id JOIN suppliers sup ON sup.supplier_id=p.supplier_id WHERE i.snapshot_date=(SELECT MAX(snapshot_date) FROM inventory) AND i.stock_on_hand<=i.reorder_level GROUP BY sup.name ORDER BY 2 DESC LIMIT 3"
+- id: q14
+  question: "What is the total revenue by customer region?"
+  sql: "SELECT o.customer_region, SUM(f.revenue) FROM finance f JOIN orders o ON o.order_id=f.order_id GROUP BY o.customer_region"
+- id: q15
+  question: "Rank the product categories by gross margin percentage, highest first."
+  sql: "SELECT p.category, 100.0*SUM(f.gross_margin)/SUM(f.revenue) FROM finance f JOIN orders o ON o.order_id=f.order_id JOIN products p ON p.product_id=o.product_id GROUP BY p.category ORDER BY 2 DESC"
+- id: q16
+  question: "How many orders were placed in October 2026 and in November 2026, including cancelled ones? Show month and count."
+  sql: "SELECT DATE_TRUNC('month', order_date)::date, COUNT(*) FROM orders WHERE order_date BETWEEN '2026-10-01' AND '2026-11-30' GROUP BY 1 ORDER BY 1"
+- id: q17
+  question: "What is the average order value in rupees for orders from 1 January 2026 onwards?"
+  sql: "SELECT AVG(revenue) FROM finance WHERE order_date >= '2026-01-01'"
+- id: q18
+  question: "Who are the top 3 suppliers by total revenue? Show supplier name and revenue."
+  sql: "SELECT sup.name, SUM(f.revenue) FROM finance f JOIN orders o ON o.order_id=f.order_id JOIN products p ON p.product_id=o.product_id JOIN suppliers sup ON sup.supplier_id=p.supplier_id GROUP BY sup.name ORDER BY 2 DESC LIMIT 3"
+- id: q19
+  question: "Show on-time delivery percentage by shipping month (delivered shipments only), lowest first."
+  sql: "SELECT DATE_TRUNC('month', ship_date)::date, 100.0*(1-AVG(is_late::int)) FROM shipments WHERE is_late IS NOT NULL GROUP BY 1 ORDER BY 2 ASC"
+- id: q20
+  question: "How many late shipments did Pioneer Distributors have among shipments shipped in September 2026?"
+  sql: "SELECT COUNT(*) FROM shipments s JOIN suppliers sup ON sup.supplier_id=s.supplier_id WHERE sup.name='Pioneer Distributors' AND s.is_late AND s.ship_date BETWEEN '2026-09-01' AND '2026-09-30'"
+- id: q21
+  question: "What was the average discount percentage on orders placed in November 2026?"
+  sql: "SELECT AVG(discount_pct) FROM orders WHERE order_date BETWEEN '2026-11-01' AND '2026-11-30'"
+- id: q22
+  question: "Which 5 products have the largest total stock across all warehouses on the latest inventory snapshot? Show product name and units."
+  sql: "SELECT p.name, SUM(i.stock_on_hand) FROM inventory i JOIN products p ON p.product_id=i.product_id WHERE i.snapshot_date=(SELECT MAX(snapshot_date) FROM inventory) GROUP BY p.name ORDER BY 2 DESC LIMIT 5"
+- id: q23
+  question: "What is the total shipping cost by carrier?"
+  sql: "SELECT s.carrier, SUM(f.shipping_cost) FROM finance f JOIN shipments s ON s.order_id=f.order_id GROUP BY s.carrier"
+- id: q24
+  question: "How many shipments are currently in transit?"
+  sql: "SELECT COUNT(*) FROM shipments WHERE status='in_transit'"
+- id: q25
+  question: "Which 3 supplier categories have the highest late-shipment rate in percent (delivered shipments only)?"
+  sql: "SELECT sup.category, 100.0*AVG(s.is_late::int) FROM shipments s JOIN suppliers sup ON sup.supplier_id=s.supplier_id WHERE s.is_late IS NOT NULL GROUP BY sup.category ORDER BY 2 DESC LIMIT 3"

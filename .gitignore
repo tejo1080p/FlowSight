@@ -211,3 +211,16 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Portfolio rules
+.env
+*.env
+!.env.example
+venv/
+.venv/
+__pycache__/
+data/raw/
+*.joblib.big
+eval/outputs/*.log
+*.db
+_*.log

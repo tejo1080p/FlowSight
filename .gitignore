@@ -224,3 +224,5 @@ data/raw/
 eval/outputs/*.log
 *.db
 _*.log
+
+.nicegui/

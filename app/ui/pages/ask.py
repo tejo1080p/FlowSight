@@ -1,6 +1,7 @@
-"""Ask page: past questions (left), conversation (centre), answer cards with Answer / SQL / Data / Chart tabs."""
+"""Ask page: one underlined question line, numbered agent steps, a headline answer, then SQL / Data / Chart in columns."""
 
 import asyncio
+import html as _html
 import threading
 
 from nicegui import app, ui
@@ -8,41 +9,48 @@ from nicegui import app, ui
 from app.services import ask_service
 from app.ui import theme
 
-STATUS_ICON = {
-    "done": ("check_circle", "var(--success)"),
-    "warn": ("change_circle", "var(--warning)"),
-    "error": ("error", "var(--danger)"),
-    "running": ("progress_activity", "var(--accent)"),
-}
-
 
 def _history() -> list[str]:
     return app.storage.user.setdefault("history", [])
 
 
 def _chart_options(spec: dict) -> dict:
-    opts = theme.base_chart(spec["x"], spec["series"][0]["name"] if len(spec["series"]) == 1 else "")
+    """Black and grey; red marks the one bar or point that matters (the largest bar, the latest point)."""
+    c = theme.chart_colors()
+    multi = len(spec["series"]) > 1
+    opts = theme.base_chart()
     opts["xAxis"]["data"] = spec["x_values"]
-    horizontal = spec["type"] == "bar" and max((len(x) for x in spec["x_values"]), default=0) > 14
+    opts["legend"]["show"] = False
+    opts["grid"]["right"] = 90 if multi and spec["type"] == "line" else 24
+    horizontal = spec["type"] == "bar" and max((len(str(x)) for x in spec["x_values"]), default=0) > 14
     series = []
     for i, s in enumerate(spec["series"]):
-        item = {
-            "name": s["name"],
-            "type": spec["type"],
-            "data": s["values"],
-            "smooth": False,
-            "showSymbol": len(s["values"]) <= 24,
-            "barMaxWidth": 28,
-        }
-        if i > 0 and spec["type"] == "line":
-            item["yAxisIndex"] = 1
+        vals = list(s["values"])
+        item = {"name": s["name"], "type": spec["type"], "data": vals, "smooth": False, "barMaxWidth": 22}
+        color = c["greys"][min(i, 2)]
+        item["itemStyle"] = {"color": color}
+        item["lineStyle"] = {"color": color, "width": 2}
+        if spec["type"] == "line":
+            item["symbol"] = "none"
+            if vals and i == 0 and vals[-1] is not None:
+                item["data"] = vals[:-1] + [
+                    {"value": vals[-1], "symbol": "circle", "symbolSize": 9, "itemStyle": {"color": c["accent"]}}
+                ]
+            if multi:
+                item["endLabel"] = {"show": True, "formatter": "{a}", "color": color, "fontSize": 12}
+                if i > 0:
+                    item["yAxisIndex"] = 1
+        elif not multi:
+            nums = [v if isinstance(v, (int, float)) else float("-inf") for v in vals]
+            top = nums.index(max(nums)) if nums else -1
+            item["data"] = [
+                {"value": v, "itemStyle": {"color": c["accent"] if j == top else color}} for j, v in enumerate(vals)
+            ]
         series.append(item)
     opts["series"] = series
-    if spec["type"] == "line" and len(series) > 1:
-        second = dict(opts["yAxis"])
-        second["name"] = spec["series"][1]["name"]
-        second["splitLine"] = {"show": False}
-        opts["yAxis"] = [dict(opts["yAxis"], name=spec["series"][0]["name"]), second]
+    if spec["type"] == "line" and multi:
+        second = dict(opts["yAxis"], splitLine={"show": False})
+        opts["yAxis"] = [dict(opts["yAxis"]), second]
     if horizontal:
         opts["xAxis"], opts["yAxis"] = (
             dict(opts["yAxis"], type="value"),
@@ -50,56 +58,57 @@ def _chart_options(spec: dict) -> dict:
         )
         opts["xAxis"].pop("data", None)
         opts["yAxis"]["data"] = spec["x_values"]
-        opts["grid"]["left"] = 8
-        opts["tooltip"]["trigger"] = "axis"
+        opts["grid"].update(left=8, top=8)
     return opts
+
+
+def _headline(answer: str) -> tuple[str, str]:
+    """Split the answer into a one-sentence headline and the rest."""
+    text = (answer or "").strip()
+    cut = next((i + 1 for i, ch in enumerate(text[:260]) if ch in ".!?" and text[i + 1 : i + 2] in ("", " ", "\n")), 0)
+    if cut == 0:
+        return text, ""
+    return text[:cut].strip(), text[cut:].strip()
 
 
 def _render_answer(container: ui.column, p: dict, ask) -> None:
     with container:
-        with ui.row().classes("items-center gap-2"):
-            if p.get("cached"):
-                theme.pill("Cached demo answer", "accent").tooltip(
-                    "Saved answer for an example question, so the demo works even when the free LLM quota is used up"
-                )
-            if p.get("sql"):
-                theme.pill("Read-only query guard", "success").tooltip(
-                    "Single SELECT only, LIMIT 200, read-only Postgres role, 10 s timeout"
-                )
-            if p.get("total_ms"):
-                ui.label(f"{p['total_ms'] / 1000:.1f} s").classes("t12 text2 num")
-            models = sorted({f"{m['provider']}:{m['model'].split('/')[-1]}" for m in p.get("llm", [])})
-            if models:
-                ui.label(" · ".join(models)).classes("t12 text2 mono")
-        with (
-            ui.tabs()
-            .classes("w-full")
-            .props("align=left dense no-caps inline-label active-color=primary indicator-color=primary") as tabs
-        ):
-            t_ans = ui.tab("Answer", icon="chat")
-            t_sql = ui.tab("SQL", icon="code")
-            t_data = ui.tab("Data", icon="table_rows")
-            t_chart = ui.tab("Chart", icon="bar_chart")
-        with ui.tab_panels(tabs, value=t_ans).classes("w-full").style("background: transparent"):
-            with ui.tab_panel(t_ans).classes("px-0 gap-3"):
-                ui.label(p.get("answer") or "").classes("t16 text1").style("line-height: 1.6; white-space: pre-wrap")
-                for kp in p.get("key_points", []):
-                    with ui.row().classes("gap-2 no-wrap items-start"):
-                        ui.icon("arrow_right", size="20px").classes("accent")
-                        ui.label(kp).classes("t14 text2").style("line-height: 1.5")
-            with ui.tab_panel(t_sql).classes("px-0 gap-2"):
+        head, rest = _headline(p.get("answer") or "")
+        ui.label(head).classes("t32" if len(head) <= 180 else "t20").style("max-width:960px")
+        if rest:
+            ui.label(rest).classes("t16 text2").style("line-height:1.55; white-space:pre-wrap; max-width:760px")
+        meta = []
+        if p.get("cached"):
+            meta.append("Cached demo answer")
+        if p.get("sql"):
+            meta.append("Read-only query guard")
+        if p.get("total_ms"):
+            meta.append(f"{p['total_ms'] / 1000:.1f} s")
+        models = sorted({f"{m['provider']}:{m['model'].split('/')[-1]}" for m in p.get("llm", [])})
+        meta.extend(models)
+        if meta:
+            ui.label(" / ".join(meta)).classes("label")
+        if p.get("key_points"):
+            with ui.column().classes("w-full gap-0").style("max-width:760px"):
+                for i, kp in enumerate(p["key_points"], 1):
+                    ui.html(
+                        f'<div class="keypoint"><span class="n">{i:02d}</span><span>{_html.escape(kp)}</span></div>',
+                        sanitize=False,
+                    )
+        with ui.element("div").classes("g12").style("margin-top:8px"):
+            with ui.column().classes("s4 gap-2").style("min-width:0"):
+                ui.label("SQL").classes("label")
                 if p.get("sql"):
                     sql = p["sql"]
-                    with ui.row().classes("w-full justify-end"):
-                        ui.button(
-                            "Copy SQL",
-                            icon="content_copy",
-                            on_click=lambda s=sql: (ui.clipboard.write(s), ui.notify("SQL copied", type="positive")),
-                        ).props("flat dense no-caps color=primary")
                     ui.label(_pretty_sql(sql)).classes("code-block w-full")
+                    theme.button(
+                        "Copy SQL",
+                        on_click=lambda s=sql: (ui.clipboard.write(s), ui.notify("SQL copied", type=None)),
+                    ).props("flat no-caps dense").classes("plain")
                 else:
-                    theme.empty_state("No SQL was run for this question.", icon="code_off")
-            with ui.tab_panel(t_data).classes("px-0"):
+                    ui.label("No SQL was run for this question.").classes("t16 text2")
+            with ui.column().classes("s4 gap-2 col-rule").style("min-width:0"):
+                ui.label("Data").classes("label")
                 if p.get("rows"):
                     cols = p["columns"]
                     numeric = {
@@ -111,23 +120,29 @@ def _render_answer(container: ui.column, p: dict, ask) -> None:
                     rows = [{f"c{i}": v for i, v in enumerate(r)} for r in p["rows"]]
                     theme.aggrid(rows, defs, height="360px", page_size=10)
                     ui.label(f"{len(rows)} rows" + (" (limited to 200)" if p.get("truncated") else "")).classes(
-                        "t12 text2"
+                        "t13 text2"
                     )
                 else:
-                    theme.empty_state("The query returned no rows.", icon="table_rows")
-            with ui.tab_panel(t_chart).classes("px-0"):
+                    ui.label("The query returned no rows.").classes("t16 text2")
+            with ui.column().classes("s4 gap-2 col-rule").style("min-width:0"):
+                ui.label("Chart").classes("label")
                 if p.get("chart"):
                     spec = p["chart"]
-                    theme.themed_chart(lambda s=spec: _chart_options(s), height="340px")
+                    ui.label(f"{spec['series'][0]['name']} by {spec['x']}").classes("t13 text2")
+                    theme.themed_chart(lambda s=spec: _chart_options(s), height="330px")
                 else:
-                    theme.empty_state(
-                        "This result has no time or category column to chart. See the Data tab.", icon="bar_chart"
-                    )
+                    ui.label("No time or category column to chart. See the data.").classes("t16 text2")
         if p.get("follow_ups"):
-            ui.label("Follow-up questions").classes("t12 text2 mt-1")
-            with ui.row().classes("gap-2"):
-                for f in p["follow_ups"]:
-                    ui.button(f, on_click=lambda q=f: ask(q)).props("flat no-caps").classes("chip")
+            ui.label("Follow-up questions").classes("label").style("margin-top:8px")
+            with ui.column().classes("w-full gap-0").style("max-width:760px"):
+                for i, f in enumerate(p["follow_ups"], 1):
+                    _row_link(i, f, lambda q=f: ask(q))
+
+
+def _row_link(i: int, text: str, on_click) -> None:
+    with ui.element("button").classes("row-link").props("type=button").on("click", on_click):
+        ui.html(f'<span class="idx">{i:02d}</span>', sanitize=False)
+        ui.label(text).classes("row-text")
 
 
 def _pretty_sql(sql: str) -> str:
@@ -139,61 +154,52 @@ def _pretty_sql(sql: str) -> str:
         return sql
 
 
-def _step_row(parent: ui.column, label: str) -> tuple[ui.icon, ui.label, ui.label]:
-    with parent, ui.element("div").classes("step-row"):
-        icon = ui.icon("progress_activity", size="18px").style("color: var(--accent)").classes("animate-spin")
-        with ui.column().classes("gap-0 min-w-0"):
-            with ui.row().classes("gap-2 items-baseline"):
-                ui.label(label).classes("t14 w500 text1")
-                timing = ui.label("").classes("t12 text2 num")
-            detail = ui.label("").classes("t12 text2").style("line-height: 1.4")
-    return icon, timing, detail
+def _step_html(n: int, ev: dict) -> str:
+    status = ev.get("status", "done")
+    name = _html.escape(ev["label"])
+    detail = _html.escape(ev.get("detail", "") or "")
+    return (
+        f'<div class="step {status}"><span class="n">{n:02d}</span><span class="name">{name}</span>'
+        f'<span class="d">{detail}</span><span class="ms">{ev["ms"] / 1000:.1f} s</span></div>'
+    )
 
 
 @ui.page("/ask")
 def ask_page() -> None:
     with theme.page_shell("/ask", "Ask", "Plain-English questions answered with SQL, data and a chart"):
-        with ui.row().classes("w-full gap-6 no-wrap items-start").style("flex-wrap: wrap"):
-            # ----- left column: past questions
-            with ui.column().classes("gap-2").style("flex: 0 0 240px; min-width: 200px"):
-                ui.label("Your past questions").classes("t12 text2 w500")
-                history_box = ui.column().classes("gap-1 w-full")
-
-            # ----- centre: input + conversation
-            with ui.column().classes("gap-4").style("flex: 1 1 560px; min-width: 0"):
-                with ui.card().classes("card w-full gap-3"):
+        with theme.section("Your question", first=True):
+            with ui.element("div").classes("g12"):
+                with ui.column().classes("s8 gap-3").style("min-width:0"):
                     question = (
-                        ui.textarea(
-                            "Your question",
+                        ui.input(
                             placeholder="e.g. Which suppliers caused the most late shipments in Q3 2026?",
                             validation={"Please type at least 5 characters": lambda v: len(v.strip()) >= 5 or not v},
                         )
-                        .props("outlined autogrow counter maxlength=500 lazy-rules")
-                        .classes("w-full")
+                        .props('aria-label="Your question" maxlength=500 lazy-rules')
+                        .classes("w-full ask-input")
                     )
-                    with ui.row().classes("w-full items-center justify-between gap-2"):
+                    with ui.row().classes("w-full items-center gap-6"):
+                        ask_btn = theme.button("Ask question").props("unelevated no-caps").classes("solid")
                         ui.label("Answers come from the live database through a read-only SQL guard.").classes(
-                            "t12 text2"
+                            "t13 text2"
                         )
-                        ask_btn = ui.button("Ask question", icon="send").props("unelevated color=primary no-caps")
-                examples_box = ui.column().classes("gap-2 w-full")
-                with examples_box:
-                    ui.label("Try an example (saved answers, always available)").classes("t12 text2 w500")
-                    with ui.row().classes("gap-2"):
-                        for ex in ask_service.EXAMPLE_QUESTIONS:
-                            ui.button(ex, on_click=lambda q=ex: run_question(q)).props("flat no-caps").classes("chip")
-                conversation = ui.column().classes("gap-4 w-full")
+                with ui.column().classes("s4 gap-2").style("min-width:0"):
+                    ui.label("Examples (saved answers, always available)").classes("label")
+                    with ui.column().classes("w-full gap-0"):
+                        for i, ex in enumerate(ask_service.EXAMPLE_QUESTIONS, 1):
+                            _row_link(i, ex, lambda q=ex: run_question(q))
+                    ui.label("Your past questions").classes("label").style("margin-top:20px")
+                    history_box = ui.column().classes("w-full gap-0")
+        conversation = ui.column().classes("w-full gap-0")
 
         def render_history() -> None:
             history_box.clear()
             with history_box:
                 hist = _history()
                 if not hist:
-                    ui.label("Questions you ask appear here.").classes("t12 text2")
-                for q in reversed(hist[-15:]):
-                    ui.button(q, on_click=lambda q=q: run_question(q)).props("flat no-caps align=left").classes(
-                        "chip w-full"
-                    ).style("border-radius: 8px")
+                    ui.label("Questions you ask appear here.").classes("t13 text2")
+                for i, q in enumerate(reversed(hist[-8:]), 1):
+                    _row_link(i, q, lambda q=q: run_question(q))
 
         busy = {"on": False}
         intro: dict = {"el": None}
@@ -201,12 +207,12 @@ def ask_page() -> None:
         async def run_question(q: str) -> None:
             q = (q or "").strip()
             if busy["on"]:
-                ui.notify("Still working on the last question", type="warning")
+                ui.notify("Still working on the last question", type=None)
                 return
             try:
                 ask_service.validate(q)
             except ask_service.QuestionError as e:
-                ui.notify(str(e), type="warning")
+                ui.notify(str(e), type=None)
                 return
             busy["on"] = True
             if intro["el"] is not None:
@@ -222,15 +228,18 @@ def ask_page() -> None:
             render_history()
 
             with conversation:
-                card = ui.card().classes("card w-full gap-3")
-            card.move(conversation, target_index=0)
-            with card:
-                with ui.row().classes("items-start gap-2 no-wrap"):
-                    ui.icon("person", size="20px").classes("text2")
-                    ui.label(q).classes("t16 w600 text1")
-                steps_box = ui.column().classes("gap-0 w-full")
-                shimmer = theme.skeleton(height=14, rows=3)
-                body = ui.column().classes("w-full gap-3")
+                block = ui.element("section").classes("sec w-full").props("data-testid=answer")
+            block.move(conversation, target_index=0)
+            ui.run_javascript(
+                "const r=matchMedia('(prefers-reduced-motion: reduce)').matches;"
+                "document.querySelector('[data-testid=answer]')?.scrollIntoView({behavior:r?'auto':'smooth',block:'start'});"
+            )
+            with block:
+                ui.label(q).classes("t20").style("max-width:960px; margin-bottom:12px")
+                steps_box = ui.column().classes("gap-0 w-full steps").style("max-width:900px")
+                working = ui.label("Working on it").classes("label")
+                shimmer = theme.skeleton(10, rows=2)
+                body = ui.column().classes("w-full gap-4").style("margin-top:12px")
 
             loop = asyncio.get_running_loop()
             queue: asyncio.Queue = asyncio.Queue()
@@ -245,21 +254,18 @@ def ask_page() -> None:
                     )
 
             threading.Thread(target=worker, daemon=True).start()
-            current = None
+            n = 0
             try:
                 while True:
                     ev = await queue.get()
                     if ev["type"] == "step":
-                        shimmer.set_visibility(False)
-                        icon, timing, detail = _step_row(steps_box, ev["label"])
-                        name, color = STATUS_ICON.get(ev["status"], STATUS_ICON["done"])
-                        icon.props(f"name={name}").classes(remove="animate-spin").style(f"color: {color}")
-                        timing.text = f"{ev['ms'] / 1000:.1f} s"
-                        detail.text = ev.get("detail", "")
-                        current = icon
+                        n += 1
+                        with steps_box:
+                            ui.html(_step_html(n, ev), sanitize=False)
                         continue
                     payload = ev["payload"]
                     shimmer.set_visibility(False)
+                    working.set_visibility(False)
                     if payload.get("error") and not payload.get("rows"):
                         with body:
                             theme.error_state(
@@ -268,17 +274,16 @@ def ask_page() -> None:
                             )
                     else:
                         _render_answer(body, payload, run_question)
-                        ui.notify("Answer ready", type="positive", position="bottom-right")
+                        ui.notify("Answer ready", type=None, position="bottom-right")
                     break
             finally:
-                _ = current
                 busy["on"] = False
                 ask_btn.props(remove="loading")
 
         ask_btn.on_click(lambda: run_question(question.value))
-        question.on("keydown.ctrl.enter", lambda: run_question(question.value))
+        question.on("keydown.enter", lambda: run_question(question.value))
         render_history()
         with conversation:
             intro["el"] = theme.empty_state(
-                "Ask a question above or pick an example to see the agent work step by step.", icon="forum"
+                "Ask a question above, or pick an example, to watch the agent work step by step."
             )

@@ -40,16 +40,11 @@ def product_config() -> ProductConfig:
         ]
     return ProductConfig(
         name="FlowSight",
-        tagline="Ask supply-chain questions in plain English. Get the answer, the SQL, the data and a chart.",
-        icon="insights",
-        accent="#3B82F6",
-        default_dark=True,
         nav=[
-            NavItem("/", "Home", "home"),
-            NavItem("/ask", "Ask", "forum"),
-            NavItem("/kpis", "KPIs", "show_chart"),
-            NavItem("/risk", "Risk", "warning"),
-            NavItem("/reports", "Reports", "description"),
+            NavItem("/ask", "Ask"),
+            NavItem("/kpis", "KPIs"),
+            NavItem("/risk", "Risk"),
+            NavItem("/reports", "Reports"),
         ],
         github_url=s.github_url,
         guide_url=s.guide_url,

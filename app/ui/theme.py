@@ -1,14 +1,12 @@
-"""Shared design system for the portfolio apps (NiceGUI).
+"""FlowSight design: Swiss minimal.
 
-Copy this file between projects; change only `ProductConfig` values (accent, default theme, nav, about).
-Contains: colour tokens (CSS variables for dark and light), fonts, motion, app shell (sidebar, top bar,
-About dialog), and components (stat card, pill, empty/error/loading states, step list, themed charts).
+Typography and a 12-column grid do the work. No cards, no shadows, no rounded corners. Sections are separated by a 2 px
+rule and whitespace. Red is used only to mean something (the latest data point, a severity, the active nav item).
 """
 
 from __future__ import annotations
 
 import html as _html
-import json
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -17,41 +15,40 @@ from typing import Any
 from nicegui import app, context, ui
 
 TOKENS = {
-    "dark": {
-        "bg": "#0B0F14",
-        "surface": "#121821",
-        "raised": "#1A2230",
-        "border": "#263041",
-        "text": "#E6EAF0",
-        "text2": "#9AA4B2",
-    },
     "light": {
-        "bg": "#F7F8FA",
+        "bg": "#FFFFFF",
         "surface": "#FFFFFF",
-        "raised": "#FFFFFF",
-        "border": "#E3E7ED",
-        "text": "#111827",
-        "text2": "#4B5563",
+        "text": "#111111",
+        "text2": "#6B6B6B",
+        "rule": "#111111",
+        "hair": "#E5E5E5",
+        "accent": "#E30613",
+    },
+    "dark": {
+        "bg": "#0A0A0A",
+        "surface": "#0A0A0A",
+        "text": "#F2F2F2",
+        "text2": "#9A9A9A",
+        "rule": "#F2F2F2",
+        "hair": "#2A2A2A",
+        "accent": "#FF3B30",
     },
 }
-SUCCESS, WARNING, DANGER = "#22C55E", "#F59E0B", "#EF4444"
-NEUTRAL_SERIES = ["#94A3B8", "#64748B", "#CBD5E1"]
+GREYS = {"light": ["#111111", "#6B6B6B", "#B5B5B5"], "dark": ["#F2F2F2", "#9A9A9A", "#5A5A5A"]}
+FONT_URL = (
+    "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap"
+)
 
 
 @dataclass
 class NavItem:
     path: str
     label: str
-    icon: str
 
 
 @dataclass
 class ProductConfig:
     name: str
-    tagline: str
-    icon: str
-    accent: str
-    default_dark: bool
     nav: list[NavItem]
     github_url: str
     guide_url: str
@@ -74,179 +71,229 @@ def cfg() -> ProductConfig:
     return _CFG
 
 
-def _css(accent: str) -> str:
-    d, lt = TOKENS["dark"], TOKENS["light"]
-    return f"""
+CSS = """
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="__FONT_URL__" rel="stylesheet">
 <style>
-:root {{
-  --accent: {accent}; --success: {SUCCESS}; --warning: {WARNING}; --danger: {DANGER};
-  --bg: {lt["bg"]}; --surface: {lt["surface"]}; --raised: {lt["raised"]}; --border: {lt["border"]};
-  --text: {lt["text"]}; --text2: {lt["text2"]}; --shadow: 0 8px 24px rgba(17,24,39,.10);
-  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
-}}
-body.body--dark {{
-  --bg: {d["bg"]}; --surface: {d["surface"]}; --raised: {d["raised"]}; --border: {d["border"]};
-  --text: {d["text"]}; --text2: {d["text2"]}; --shadow: 0 8px 24px rgba(0,0,0,.45);
-  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
-}}
-html, body {{ background: var(--bg) !important; color: var(--text); font-family: 'Inter', system-ui, sans-serif;
-  font-size: 14px; -webkit-font-smoothing: antialiased; }}
-.q-page, .nicegui-content {{ background: var(--bg); }}
-.nicegui-content {{ padding: 24px; gap: 24px; max-width: 1280px; margin: 0 auto; width: 100%; }}
-@media (max-width: 599px) {{ .nicegui-content {{ padding: 16px; gap: 16px; }} }}
-.mono, code, pre {{ font-family: 'JetBrains Mono', ui-monospace, monospace !important; }}
-.num {{ font-variant-numeric: tabular-nums; }}
-.t12 {{ font-size: 12px; }} .t14 {{ font-size: 14px; }} .t16 {{ font-size: 16px; }}
-.t20 {{ font-size: 20px; }} .t24 {{ font-size: 24px; }} .t32 {{ font-size: 32px; }}
-.w500 {{ font-weight: 500; }} .w600 {{ font-weight: 600; }}
-.text2 {{ color: var(--text2); }} .text1 {{ color: var(--text); }} .accent {{ color: var(--accent); }}
-.card {{ background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
-  box-shadow: none; color: var(--text); animation: enter 200ms ease-out both; min-width: 0; }}
-.q-card.card {{ box-shadow: none; }}
-.raised {{ background: var(--raised) !important; color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow); }}
-.q-menu, .q-dialog__inner > .q-card {{ background: var(--raised); color: var(--text); border: 1px solid var(--border);
-  box-shadow: var(--shadow); border-radius: 12px; }}
-.q-btn {{ border-radius: 8px; text-transform: none; font-weight: 500; letter-spacing: 0; transition: all 150ms ease-out; }}
-.q-field--outlined .q-field__control {{ border-radius: 8px; }}
-.q-field__control, .q-field__native, .q-field__label, .q-field__marginal {{ color: var(--text) !important; }}
-.q-field--outlined .q-field__control:before {{ border-color: var(--border); }}
-.q-field__bottom {{ color: var(--danger); }}
-.q-header {{ background: var(--bg) !important; color: var(--text); border-bottom: 1px solid var(--border); }}
-.q-drawer {{ background: var(--surface) !important; border-right: 1px solid var(--border) !important; }}
-.nav-item {{ display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px; color: var(--text2);
-  text-decoration: none; font-weight: 500; transition: background 150ms ease-out, color 150ms ease-out; }}
-.nav-item:hover {{ background: var(--accent-soft); color: var(--text); }}
-.nav-item.active {{ background: var(--accent-soft); color: var(--accent); }}
-.nav-item .material-symbols-outlined, .nav-item .q-icon {{ font-size: 20px; }}
-.q-drawer--mini .nav-label, .q-drawer--mini .wordmark-text {{ display: none; }}
-.q-drawer--mini .nav-item {{ justify-content: center; }}
-.pill {{ display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 12px;
-  font-weight: 500; line-height: 20px; white-space: nowrap; }}
-.pill-success {{ background: color-mix(in srgb, var(--success) 16%, transparent); color: #15803D; }}
-.pill-warning {{ background: color-mix(in srgb, var(--warning) 18%, transparent); color: #B45309; }}
-.pill-danger {{ background: color-mix(in srgb, var(--danger) 16%, transparent); color: #B91C1C; }}
-.pill-neutral {{ background: color-mix(in srgb, var(--text2) 16%, transparent); color: var(--text2); }}
-.pill-accent {{ background: var(--accent-soft); color: var(--accent); }}
-body.body--dark .pill-success {{ color: #4ADE80; }} body.body--dark .pill-warning {{ color: #FBBF24; }}
-body.body--dark .pill-danger {{ color: #F87171; }}
-.chip {{ border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px;
-  padding: 6px 12px; font-size: 13px; cursor: pointer; transition: all 150ms ease-out; text-align: left; }}
-.chip:hover, .chip:focus-visible {{ border-color: var(--accent); color: var(--accent); }}
-.shimmer {{ border-radius: 8px; background: linear-gradient(90deg, var(--border) 25%, var(--raised) 37%, var(--border) 63%);
-  background-size: 400% 100%; animation: shimmer 1.2s ease-in-out infinite; }}
-@keyframes shimmer {{ 0% {{ background-position: 100% 50%; }} 100% {{ background-position: 0 50%; }} }}
-@keyframes enter {{ from {{ opacity: 0; transform: translateY(8px); }} to {{ opacity: 1; transform: none; }} }}
-.q-tab {{ text-transform: none; font-weight: 500; }}
-.q-tabs {{ color: var(--text2); }} .q-tab--active {{ color: var(--accent); }}
-.q-separator {{ background: var(--border); }}
-:focus-visible {{ outline: 2px solid var(--accent) !important; outline-offset: 2px; }}
-.code-block {{ background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px;
-  font-family: 'JetBrains Mono', monospace; font-size: 12.5px; white-space: pre-wrap; word-break: break-word; color: var(--text); }}
-.ag-theme-quartz, .ag-theme-quartz-dark {{ --ag-font-family: 'Inter', sans-serif; --ag-font-size: 13px;
-  --ag-background-color: var(--surface); --ag-foreground-color: var(--text); --ag-header-background-color: var(--surface);
-  --ag-header-foreground-color: var(--text2); --ag-border-color: var(--border); --ag-row-border-color: var(--border);
-  --ag-odd-row-background-color: var(--surface); --ag-row-hover-color: var(--accent-soft);
-  --ag-wrapper-border-radius: 12px; --ag-secondary-foreground-color: var(--text2); --ag-input-focus-border-color: var(--accent); }}
-.ag-root-wrapper {{ background: var(--surface) !important; border-color: var(--border) !important; color: var(--text); }}
-.ag-header, .ag-paging-panel, .ag-row, .ag-cell {{ background: var(--surface); color: var(--text); border-color: var(--border) !important; }}
-.ag-header-cell-text {{ color: var(--text2); font-weight: 500; }}
-.ag-row-hover .ag-cell {{ background: var(--accent-soft); }}
-.ag-right-aligned-cell, .ag-cell.num {{ font-variant-numeric: tabular-nums; }}
-.ag-cell {{ cursor: default; }} .clickable-rows .ag-cell {{ cursor: pointer; }}
-.markdown-body table {{ border-collapse: collapse; margin: 8px 0; font-variant-numeric: tabular-nums; }}
-.markdown-body th, .markdown-body td {{ border: 1px solid var(--border); padding: 6px 10px; }}
-.markdown-body h1 {{ font-size: 24px; font-weight: 600; margin: 0 0 12px; }}
-.markdown-body h2 {{ font-size: 16px; font-weight: 600; margin: 20px 0 8px; }}
-.nicegui-markdown {{ color: var(--text); }}
-.nicegui-markdown h1 {{ font-size: 24px; font-weight: 600; line-height: 1.3; margin: 0 0 12px; }}
-.nicegui-markdown h2 {{ font-size: 16px; font-weight: 600; margin: 20px 0 8px; }}
-.nicegui-markdown table {{ border-collapse: collapse; font-variant-numeric: tabular-nums; }}
-.nicegui-markdown th, .nicegui-markdown td {{ border: 1px solid var(--border); padding: 6px 10px; }}
-.side-panel {{ width: min(480px, 100vw); height: 100vh; max-height: 100vh !important; border-radius: 0 !important;
-  overflow-y: auto; }}
-.pulse {{ animation: pulse 1.6s ease-in-out infinite; }}
-@keyframes pulse {{ 0%,100% {{ box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 35%, transparent); }}
-  50% {{ box-shadow: 0 0 0 6px transparent; }} }}
-.hero-title {{ font-size: 32px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }}
-@media (max-width: 599px) {{ .hero-title {{ font-size: 24px; }} }}
-.step-row {{ display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; animation: enter 200ms ease-out both; }}
-.q-tooltip {{ background: var(--raised); color: var(--text); border: 1px solid var(--border); font-size: 12px; max-width: 320px; }}
-@media (prefers-reduced-motion: reduce) {{
-  *, *::before, *::after {{ animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important; }}
-}}
+:root { --bg:__L_bg__; --text:__L_text__; --text2:__L_text2__; --rule:__L_rule__; --hair:__L_hair__; --accent:__L_accent__;
+  --sans:'Inter Tight','Helvetica Neue',Arial,sans-serif; --mono:'JetBrains Mono',ui-monospace,Consolas,monospace; }
+body.body--dark { --bg:__D_bg__; --text:__D_text__; --text2:__D_text2__; --rule:__D_rule__; --hair:__D_hair__; --accent:__D_accent__; }
+html, body { background:var(--bg) !important; color:var(--text); font-family:var(--sans); font-size:16px;
+  font-weight:400; -webkit-font-smoothing:antialiased; }
+.q-page, .q-layout, .nicegui-content { background:var(--bg); }
+.nicegui-content { max-width:1200px; margin:0 auto; width:100%; padding:0 24px 96px; gap:0; align-items:stretch;
+  animation:fade 150ms ease-out both; }
+@keyframes fade { from { opacity:0; } to { opacity:1; } }
+@media (max-width:599px) { .nicegui-content { padding:0 16px 64px; } }
+.mono, code, pre { font-family:var(--mono) !important; }
+.num { font-variant-numeric:tabular-nums; }
+.text2 { color:var(--text2); } .text1 { color:var(--text); } .red { color:var(--accent); }
+.w600 { font-weight:600; }
+.t13 { font-size:13px; } .t16 { font-size:16px; } .t20 { font-size:20px; } .t32 { font-size:32px; line-height:1.15; }
+.t48 { font-size:48px; line-height:1.05; } .t72 { font-size:72px; line-height:1; }
+.t32, .t48, .t72, .t20 { letter-spacing:-0.02em; font-weight:600; }
+@media (max-width:599px) { .t72 { font-size:52px; } .t48 { font-size:36px; } .t32 { font-size:26px; } }
+.label { font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text2); font-weight:600; }
+
+/* top bar */
+.q-header { background:var(--bg) !important; color:var(--text); border-bottom:2px solid var(--rule); box-shadow:none !important; }
+.topbar { max-width:1200px; margin:0 auto; width:100%; padding:14px 24px 0; display:flex; flex-wrap:wrap;
+  align-items:flex-end; column-gap:32px; row-gap:6px; }
+@media (max-width:599px) { .topbar { padding:12px 16px 0; } }
+.wordmark { font-size:22px; font-weight:600; letter-spacing:-0.03em; color:var(--text); text-decoration:none; padding-bottom:12px; }
+.nav { position:relative; display:flex; gap:28px; margin-left:auto; overflow-x:auto; scrollbar-width:none; max-width:100%; }
+.nav::-webkit-scrollbar { display:none; }
+.nav-link { color:var(--text2); text-decoration:none; font-size:16px; font-weight:600; padding:0 0 12px; white-space:nowrap; }
+.nav-link:hover, .nav-link.active { color:var(--text); }
+.nav-underline { position:absolute; left:0; bottom:0; height:2px; width:0; background:var(--accent); transition:left 150ms ease-out, width 150ms ease-out; }
+.topbar-tools { display:flex; gap:20px; padding-bottom:12px; }
+.linkbtn { background:none; border:0; padding:0; color:var(--text2); font:600 13px var(--sans); letter-spacing:0.04em; cursor:pointer; text-transform:uppercase; }
+.linkbtn:hover { color:var(--text); }
+@media (max-width:760px) { .topbar-tools { order:2; margin-left:auto; } .nav { order:3; width:100%; margin-left:0; } .wordmark { order:1; } }
+
+/* grid */
+.g12 { display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); column-gap:24px; row-gap:32px; width:100%; }
+.s12 { grid-column:span 12; } .s8 { grid-column:span 8; } .s6 { grid-column:span 6; } .s4 { grid-column:span 4; } .s3 { grid-column:span 3; }
+@media (max-width:1023px) { .s3 { grid-column:span 6; } .s4 { grid-column:span 12; } .s6, .s8 { grid-column:span 12; } }
+@media (max-width:599px) { .s3 { grid-column:span 12; } }
+.sec { width:100%; padding-top:14px; border-top:2px solid var(--rule); margin-top:56px; }
+.g12 .sec { margin-top:0; }
+.sec-first { margin-top:32px; border-top:0; padding-top:0; }
+.sec-title { font-size:12px; letter-spacing:0.08em; text-transform:uppercase; font-weight:600; margin:0 0 4px; color:var(--text); }
+.sec-sub { font-size:13px; color:var(--text2); margin:0 0 20px; }
+.col-rule { border-left:1px solid var(--hair); padding-left:24px; }
+@media (max-width:1023px) { .col-rule { border-left:0; padding-left:0; border-top:1px solid var(--hair); padding-top:16px; } }
+.hair { border-top:1px solid var(--hair); }
+.figure { border-top:2px solid var(--rule); padding-top:12px; min-width:0; }
+.sec .figure { border-top:0; padding-top:0; }
+.figure .big { font-size:72px; line-height:1; letter-spacing:-0.03em; font-weight:600; font-variant-numeric:tabular-nums; margin:10px 0 10px; white-space:nowrap; }
+.figure .big small { font-size:28px; letter-spacing:-0.01em; margin:0 2px; font-weight:600; }
+.figure .sub { font-size:13px; color:var(--text2); line-height:1.4; }
+@media (max-width:599px) { .sec .figure { border-top:0; padding-top:0; }
+.figure .big { font-size:52px; } }
+
+/* inputs: one underlined line, no boxes */
+.q-field--standard .q-field__control:before, .q-field--standard .q-field__control:after { border-radius:0; }
+.q-field__control, .q-field__native, .q-field__label, .q-field__marginal, .q-field__bottom { color:var(--text) !important; }
+.q-field__label { color:var(--text2) !important; }
+.q-field--standard .q-field__control:before { border-bottom:1px solid var(--rule); }
+.q-field--standard.q-field--focused .q-field__control:after { background:var(--accent); height:2px; transform:none; }
+.ask-input input { font-size:24px; letter-spacing:-0.01em; font-family:var(--sans); }
+.ask-input .q-field__control { height:56px; }
+.q-field__bottom { color:var(--accent) !important; }
+.q-btn { border-radius:0; text-transform:none; font-weight:600; letter-spacing:0; }
+body .q-btn.solid.text-white, body .q-btn.solid { color:var(--bg) !important; }
+.q-btn.solid { background:var(--text) !important; color:var(--bg) !important; padding:10px 22px; }
+body .q-btn.plain, body .q-btn.plain.text-primary { color:var(--text) !important; }
+.q-btn.plain .q-btn__content { border-bottom:1px solid var(--text); padding-bottom:1px; }
+a.textlink, .textlink { color:var(--text); text-decoration:none; border-bottom:1px solid var(--text); cursor:pointer; }
+a.textlink:hover, .textlink:hover { border-bottom-color:var(--accent); }
+.row-link { display:flex; gap:14px; align-items:baseline; width:100%; padding:10px 0; border-top:1px solid var(--hair); background:none;
+  border-left:0; border-right:0; border-bottom:0; color:var(--text); font:400 16px var(--sans); text-align:left; cursor:pointer; }
+.row-link:last-child { border-bottom:1px solid var(--hair); }
+.row-link:hover .row-text { text-decoration:underline; text-underline-offset:3px; }
+.row-link .idx { font-size:12px; color:var(--text2); font-variant-numeric:tabular-nums; min-width:22px; }
+.row-link.on { font-weight:600; }
+.q-tabs { color:var(--text2); } .q-tab { text-transform:none; font-weight:600; border-radius:0; }
+.q-tab--active { color:var(--text); }
+.q-tabs__content .q-tab__indicator { height:2px; color:var(--accent); }
+:focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px; }
+
+/* markers (severity, status): a square, not a pill */
+.marker { display:inline-flex; align-items:center; gap:8px; font-size:12px; letter-spacing:0.08em; text-transform:uppercase; font-weight:600; white-space:nowrap; }
+.marker i { width:10px; height:10px; display:inline-block; background:var(--text2); }
+.marker-danger { color:var(--accent); } .marker-danger i { background:var(--accent); }
+.marker-warning { color:var(--text); } .marker-warning i { background:transparent; border:2px solid var(--text); }
+.marker-success i, .marker-neutral i, .marker-accent i { background:var(--text2); }
+.marker-success, .marker-neutral, .marker-accent { color:var(--text2); }
+
+/* answer */
+.steps .step { display:flex; gap:14px; align-items:baseline; padding:6px 0; border-top:1px solid var(--hair); font-size:14px; }
+.steps .step .n { font-size:12px; color:var(--text2); min-width:22px; font-variant-numeric:tabular-nums; }
+.steps .step .name { white-space:nowrap; min-width:118px; }
+.steps .step .d { color:var(--text2); font-size:13px; flex:1 1 auto; min-width:0; }
+.steps .step .ms { margin-left:auto; white-space:nowrap; font-variant-numeric:tabular-nums; color:var(--text2); }
+@media (max-width:599px) { .steps .step { flex-wrap:wrap; } .steps .step .d { flex-basis:100%; order:5; padding-left:36px; } .steps .step .name { min-width:0; } }
+.steps .step.warn .n, .steps .step.error .n, .steps .step.error .name { color:var(--accent); }
+.steps .step.running .ms { color:var(--text); }
+.code-block { font-family:var(--mono); font-size:12.5px; line-height:1.55; white-space:pre-wrap; word-break:break-word; color:var(--text); margin:0; }
+.keypoint { display:flex; gap:14px; padding:10px 0; border-top:1px solid var(--hair); font-size:16px; line-height:1.45; }
+.keypoint .n { font-size:12px; color:var(--text2); min-width:22px; padding-top:4px; font-variant-numeric:tabular-nums; }
+.skel { background:var(--hair); width:100%; }
+.markdown-body, .nicegui-markdown { color:var(--text); font-family:var(--sans); }
+.nicegui-markdown h1 { font-size:32px; letter-spacing:-0.02em; font-weight:600; line-height:1.15; margin:0 0 16px; }
+.nicegui-markdown h2 { font-size:12px; letter-spacing:0.08em; text-transform:uppercase; font-weight:600; border-top:2px solid var(--rule); padding-top:12px; margin:32px 0 10px; }
+.nicegui-markdown p, .nicegui-markdown li { line-height:1.55; }
+.nicegui-markdown table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; font-size:14px; }
+.nicegui-markdown th, .nicegui-markdown td { border:0; border-top:1px solid var(--hair); padding:7px 12px 7px 0; text-align:left; }
+.nicegui-markdown th { font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text2); border-top:2px solid var(--rule); }
+
+/* dialogs and drawers */
+.q-dialog__inner > .q-card, .sharp { background:var(--bg) !important; color:var(--text); border:2px solid var(--rule); border-radius:0 !important; box-shadow:none !important; }
+.side-panel { width:min(480px,100vw); height:100vh; max-height:100vh !important; overflow-y:auto; border-width:0 0 0 2px; padding:24px; }
+.q-notification { border:1px solid var(--rule); border-radius:0; box-shadow:none; }
+.q-tooltip { background:var(--text); color:var(--bg); border-radius:0; font-size:12px; max-width:320px; }
+.q-menu { background:var(--bg); color:var(--text); border:1px solid var(--rule); border-radius:0; box-shadow:none; }
+
+/* tables (AG Grid) */
+.ag-theme-quartz, .ag-theme-quartz-dark { --ag-font-family:'Inter Tight','Helvetica Neue',Arial,sans-serif; --ag-font-size:14px;
+  --ag-background-color:var(--bg); --ag-foreground-color:var(--text); --ag-header-background-color:var(--bg);
+  --ag-header-foreground-color:var(--text2); --ag-border-color:var(--hair); --ag-row-border-color:var(--hair);
+  --ag-odd-row-background-color:var(--bg); --ag-row-hover-color:color-mix(in srgb, var(--text) 5%, transparent);
+  --ag-wrapper-border-radius:0; --ag-secondary-foreground-color:var(--text2); --ag-input-focus-border-color:var(--accent);
+  --ag-header-height:40px; --ag-row-height:38px; --ag-cell-horizontal-padding:10px; }
+.ag-root-wrapper { background:var(--bg) !important; border:0 !important; color:var(--text); border-radius:0 !important; }
+.ag-header, .ag-paging-panel, .ag-row, .ag-cell { background:var(--bg); color:var(--text); border-color:var(--hair) !important; }
+.ag-header { border-bottom:2px solid var(--rule) !important; }
+.ag-header-row, .ag-header-viewport, .ag-header-container, .ag-header-cell { background:var(--bg) !important; }
+.ag-header-cell-text { color:var(--text2); font-weight:600; font-size:11px; letter-spacing:0.08em; text-transform:uppercase; }
+.ag-row-hover .ag-cell { background:color-mix(in srgb, var(--text) 5%, transparent); }
+.ag-right-aligned-cell, .ag-cell.num { font-variant-numeric:tabular-nums; }
+.ag-cell { cursor:default; } .clickable-rows .ag-cell { cursor:pointer; }
+.ag-header-cell-filter-button { opacity:0; transition:opacity 150ms; } .ag-header-cell:hover .ag-header-cell-filter-button, .ag-header-cell:focus-within .ag-header-cell-filter-button { opacity:1; }
+.ag-paging-panel { font-size:13px; color:var(--text2); }
+.hair-list > div { border-top:1px solid var(--hair); padding:10px 0; }
+.hair-list > div:last-child { border-bottom:1px solid var(--hair); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; }
+}
 </style>
-<script>
-(function () {{
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function fmt(v, el) {{
-    const dec = parseInt(el.dataset.decimals || '0');
-    return (el.dataset.prefix || '') + v.toLocaleString('en-IN', {{minimumFractionDigits: dec, maximumFractionDigits: dec}}) + (el.dataset.suffix || '');
-  }}
-  function run(el) {{
-    if (el.dataset.done) return; el.dataset.done = '1';
-    const target = parseFloat(el.dataset.target);
-    if (isNaN(target) || reduce) {{ el.textContent = fmt(target, el); return; }}
-    const t0 = performance.now();
-    function tick(t) {{ const p = Math.min(1, (t - t0) / 600); const e = 1 - Math.pow(1 - p, 3);
-      el.textContent = fmt(target * e, el); if (p < 1) requestAnimationFrame(tick); }}
-    requestAnimationFrame(tick);
-  }}
-  new MutationObserver(() => document.querySelectorAll('.count-up:not([data-done])').forEach(run))
-    .observe(document.documentElement, {{childList: true, subtree: true}});
-}})();
-</script>
+"""
+
+
+def _css() -> str:
+    out = CSS.replace("__FONT_URL__", FONT_URL)
+    for mode, prefix in (("light", "L"), ("dark", "D")):
+        for k, v in TOKENS[mode].items():
+            out = out.replace(f"__{prefix}_{k}__", v)
+    return out
+
+
+NAV_JS = """
+(() => {
+  const nav = document.querySelector('.nav'); if (!nav) return;
+  const u = nav.querySelector('.nav-underline'); const a = nav.querySelector('.nav-link.active');
+  if (!u) return;
+  const place = (el) => { u.style.left = el.offsetLeft + 'px'; u.style.width = el.offsetWidth + 'px'; };
+  const prev = sessionStorage.getItem('fs_nav');
+  if (a && prev) { const p = JSON.parse(prev); u.style.transition = 'none'; u.style.left = p.l + 'px'; u.style.width = p.w + 'px';
+    u.getBoundingClientRect(); u.style.transition = ''; }
+  if (a) { requestAnimationFrame(() => { place(a); sessionStorage.setItem('fs_nav', JSON.stringify({l: a.offsetLeft, w: a.offsetWidth})); }); }
+  else { sessionStorage.removeItem('fs_nav'); }
+})();
 """
 
 
 def is_dark() -> bool:
     try:
-        return bool(app.storage.user.get("dark", cfg().default_dark))
+        return bool(app.storage.user.get("dark", False))
     except RuntimeError:
-        return cfg().default_dark
+        return False
 
 
 # ---------- themed charts: rebuilt when the theme toggles
 def _charts() -> list[tuple[Any, Callable[[], dict]]]:
-    store = context.client.__dict__.setdefault("_themed_charts", [])
-    return store
+    return context.client.__dict__.setdefault("_themed_charts", [])
 
 
 def chart_colors() -> dict[str, str]:
-    t = TOKENS["dark" if is_dark() else "light"]
-    return {
-        "text": t["text"],
-        "text2": t["text2"],
-        "border": t["border"],
-        "surface": t["surface"],
-        "raised": t["raised"],
-        "accent": cfg().accent,
-    }
+    mode = "dark" if is_dark() else "light"
+    t = TOKENS[mode]
+    return {**t, "greys": GREYS[mode]}
 
 
 def base_chart(x_name: str = "", y_name: str = "") -> dict:
     c = chart_colors()
     axis = {
-        "axisLine": {"lineStyle": {"color": c["border"]}},
+        "axisLine": {"lineStyle": {"color": c["rule"], "width": 1}},
+        "axisTick": {"show": False},
         "axisLabel": {"color": c["text2"], "fontSize": 12},
-        "splitLine": {"lineStyle": {"color": c["border"], "type": "dashed"}},
-        "nameTextStyle": {"color": c["text2"]},
+        "splitLine": {"lineStyle": {"color": c["hair"]}},
+        "nameTextStyle": {"color": c["text2"], "fontSize": 12},
     }
     return {
         "backgroundColor": "transparent",
-        "textStyle": {"fontFamily": "Inter", "color": c["text"]},
-        "color": [c["accent"], *NEUTRAL_SERIES],
-        "grid": {"left": 56, "right": 24, "top": 36, "bottom": 40, "containLabel": True},
+        "textStyle": {"fontFamily": "Inter Tight, Helvetica Neue, Arial, sans-serif", "color": c["text"]},
+        "color": c["greys"],
+        "grid": {"left": 8, "right": 56, "top": 28, "bottom": 28, "containLabel": True},
         "tooltip": {
             "trigger": "axis",
-            "backgroundColor": c["raised"],
-            "borderColor": c["border"],
+            "backgroundColor": c["bg"],
+            "borderColor": c["rule"],
+            "borderWidth": 1,
+            "padding": [6, 10],
             "textStyle": {"color": c["text"], "fontSize": 12},
+            "extraCssText": "border-radius:0; box-shadow:none;",
         },
-        "legend": {"textStyle": {"color": c["text2"]}, "top": 0, "right": 0, "icon": "roundRect"},
+        "legend": {
+            "textStyle": {"color": c["text2"]},
+            "top": 0,
+            "right": 0,
+            "icon": "rect",
+            "itemWidth": 12,
+            "itemHeight": 2,
+        },
         "xAxis": {
             "type": "category",
             "name": x_name,
@@ -255,7 +302,7 @@ def base_chart(x_name: str = "", y_name: str = "") -> dict:
             **axis,
             "splitLine": {"show": False},
         },
-        "yAxis": {"type": "value", "name": y_name, **axis},
+        "yAxis": {"type": "value", "name": y_name, "nameGap": 12, **axis, "axisLine": {"show": False}},
     }
 
 
@@ -278,15 +325,24 @@ def _apply_dark(dark: bool) -> None:
 
 
 # ---------- components
+def button(*args: Any, **kwargs: Any) -> ui.button:
+    """A Quasar button without its brand colours, so the .solid / .plain / .linkbtn classes control the colour."""
+    kwargs.setdefault("color", None)
+    return ui.button(*args, **kwargs)
+
+
+def marker_html(text: str, kind: str = "neutral") -> str:
+    return f'<span class="marker marker-{kind}"><i></i>{_html.escape(str(text))}</span>'
+
+
 def pill(text: str, kind: str = "neutral") -> ui.html:
-    return ui.html(pill_html(text, kind), sanitize=False)
+    return ui.html(marker_html(text, kind), sanitize=False)
 
 
-def pill_html(text: str, kind: str = "neutral") -> str:
-    return f'<span class="pill pill-{kind}">{_html.escape(str(text))}</span>'
+pill_html = marker_html  # name kept for the tables that embed it
 
 
-def stat_card(
+def figure(
     label: str,
     value: float | None,
     *,
@@ -295,57 +351,55 @@ def stat_card(
     decimals: int = 0,
     sub: str = "",
     tooltip: str = "",
-) -> ui.card:
-    with ui.card().classes("card gap-1 w-full") as card:
-        with ui.row().classes("items-center gap-1 no-wrap"):
-            ui.label(label).classes("t14 text2 w500")
+) -> ui.element:
+    """A giant numeral with a small uppercase label above and a one-line comparison below."""
+    with ui.element("div").classes("figure") as box:
+        with ui.row().classes("items-center gap-2 no-wrap"):
+            ui.label(label).classes("label")
             if tooltip:
-                ui.icon("info", size="16px").classes("text2").tooltip(tooltip).props(f'aria-label="{tooltip}"')
-        if value is None:
-            ui.label("n/a").classes("t32 w600 num")
-        else:
-            ui.html(
-                f'<span class="count-up" data-target="{value}" data-decimals="{decimals}" '
-                f'data-prefix="{prefix}" data-suffix="{suffix}">{prefix}0{suffix}</span>',
-                sanitize=False,
-            ).classes("t32 w600 num")
+                ui.icon("info", size="14px").classes("text2").tooltip(tooltip).props(f'aria-label="{tooltip}"')
+        shown = "n/a" if value is None else f"{value:,.{decimals}f}"
+        pre = f"<small>{_html.escape(prefix)}</small>" if prefix and value is not None else ""
+        suf = f"<small>{_html.escape(suffix)}</small>" if suffix and value is not None else ""
+        ui.html(f'<div class="big">{pre}{shown}{suf}</div>', sanitize=False)
         if sub:
-            ui.label(sub).classes("t12 text2")
-    return card
+            ui.html(f'<div class="sub">{_html.escape(sub)}</div>', sanitize=False)
+    return box
 
 
 def skeleton(height: int = 120, rows: int = 1) -> ui.column:
     with ui.column().classes("w-full gap-2") as col:
         for _ in range(rows):
-            ui.element("div").classes("shimmer w-full").style(f"height: {height}px")
+            ui.element("div").classes("skel").style(f"height: {height}px")
     return col
 
 
 def empty_state(
     message: str, action_label: str | None = None, on_action: Callable | None = None, icon: str = "inbox"
 ) -> ui.column:
-    with ui.column().classes("w-full items-center gap-3 py-10") as col:
-        ui.icon(icon, size="32px").classes("text2")
-        ui.label(message).classes("t14 text2")
+    with ui.column().classes("w-full items-start gap-3 py-8") as col:
+        ui.label(message).classes("t20 text2").style("font-weight:400; letter-spacing:-0.01em; max-width:640px")
         if action_label and on_action:
-            ui.button(action_label, on_click=on_action).props("outline color=primary no-caps")
+            button(action_label, on_click=on_action).props("flat no-caps").classes("plain")
     return col
 
 
 def error_state(message: str, on_retry: Callable | None = None) -> ui.column:
-    with ui.column().classes("w-full items-center gap-3 py-10") as col:
-        ui.icon("cloud_off", size="32px").classes("text2")
-        ui.label(message).classes("t14 text2")
+    with ui.column().classes("w-full items-start gap-3 py-8") as col:
+        ui.label(message).classes("t20").style("font-weight:400; letter-spacing:-0.01em; max-width:640px")
         if on_retry:
-            ui.button("Try again", on_click=on_retry).props("outline color=primary no-caps")
+            button("Try again", on_click=on_retry).props("flat no-caps").classes("plain")
     return col
 
 
-def section_title(title: str, subtitle: str = "") -> None:
-    with ui.column().classes("gap-0"):
-        ui.label(title).classes("t16 w600")
+@contextmanager
+def section(title: str, subtitle: str = "", first: bool = False) -> Iterator[None]:
+    """A block introduced by a 2 px rule and a small uppercase title."""
+    with ui.element("section").classes("sec" + (" sec-first" if first else "")):
+        ui.html(f'<h2 class="sec-title">{_html.escape(title)}</h2>', sanitize=False)
         if subtitle:
-            ui.label(subtitle).classes("t12 text2")
+            ui.html(f'<p class="sec-sub">{_html.escape(subtitle)}</p>', sanitize=False)
+        yield
 
 
 def aggrid(
@@ -372,7 +426,7 @@ def aggrid(
             "pagination": True,
             "paginationPageSize": page_size,
             "paginationPageSizeSelector": [10, 20, 50, 100],
-            "animateRows": True,
+            "animateRows": False,
             "defaultColDef": {"minWidth": 90, "flex": 1},
         },
         html_columns=html_cols or [],
@@ -387,7 +441,7 @@ def aggrid(
 def side_panel() -> tuple[ui.dialog, ui.column]:
     """A right-hand drawer (Quasar dialog anchored right)."""
     dialog = ui.dialog().props('position="right" transition-show="slide-left" transition-hide="slide-right"')
-    with dialog, ui.card().classes("raised side-panel p-6 gap-4"):
+    with dialog, ui.card().classes("sharp side-panel gap-4"):
         body = ui.column().classes("w-full gap-4")
     return dialog, body
 
@@ -395,93 +449,69 @@ def side_panel() -> tuple[ui.dialog, ui.column]:
 # ---------- app shell
 def _about_dialog() -> ui.dialog:
     c = cfg()
-    with ui.dialog() as dialog, ui.card().classes("raised p-6 gap-4").style("width: min(760px, 96vw); max-width: 96vw"):
+    with ui.dialog() as dialog, ui.card().classes("sharp p-6 gap-4").style("width: min(760px, 96vw); max-width: 96vw"):
         with ui.row().classes("w-full items-center justify-between no-wrap"):
-            ui.label(f"About {c.name}").classes("t20 w600")
-            ui.button(icon="close", on_click=dialog.close).props('flat round dense aria-label="Close"').tooltip("Close")
-        ui.label(c.about_problem).classes("t14 text1").style("line-height: 1.6")
-        ui.label("Architecture").classes("t14 w600")
+            ui.label(f"About {c.name}").classes("t20")
+            button("Close", on_click=dialog.close).props("flat no-caps dense aria-label=Close").classes("plain")
+        ui.label(c.about_problem).classes("t16 text1").style("line-height: 1.55")
+        ui.label("Architecture").classes("label")
         ui.mermaid(c.about_mermaid).classes("w-full")
-        ui.label("Tech stack").classes("t14 w600")
-        with ui.row().classes("gap-2"):
-            for s in c.about_stack:
-                ui.html(pill_html(s, "accent"), sanitize=False)
+        ui.label("Tech stack").classes("label")
+        ui.label(" · ".join(c.about_stack)).classes("t16 text1")
         if c.about_results:
-            ui.label("Measured results").classes("t14 w600")
-            with ui.row().classes("gap-6 w-full"):
+            ui.label("Measured results").classes("label")
+            with ui.row().classes("gap-8 w-full"):
                 for label, value in c.about_results:
                     with ui.column().classes("gap-0"):
-                        ui.label(value).classes("t20 w600 num")
-                        ui.label(label).classes("t12 text2")
-        with ui.row().classes("gap-3"):
-            ui.button("View on GitHub", icon="code", on_click=lambda: ui.navigate.to(c.github_url, new_tab=True)).props(
-                "outline color=primary no-caps"
-            )
-            ui.button(
-                "Read the guide", icon="menu_book", on_click=lambda: ui.navigate.to(c.guide_url, new_tab=True)
-            ).props("flat color=primary no-caps")
+                        ui.label(value).classes("t32 num")
+                        ui.label(label).classes("text2 t13")
+        with ui.row().classes("gap-6"):
+            ui.link("View on GitHub", c.github_url, new_tab=True).classes("textlink")
+            ui.link("Read the guide", c.guide_url, new_tab=True).classes("textlink")
     return dialog
 
 
 @contextmanager
 def page_shell(active: str, title: str, description: str) -> Iterator[None]:
     c = cfg()
-    ui.add_head_html(_css(c.accent))
-    ui.colors(primary=c.accent, positive=SUCCESS, negative=DANGER, warning=WARNING, dark=TOKENS["dark"]["bg"])
+    ui.add_head_html(_css())
+    ui.colors(
+        primary="var(--text)",
+        positive="var(--text)",
+        negative="var(--accent)",
+        warning="var(--text)",
+        info="var(--text)",
+    )
     dark = is_dark()
     context.client.__dict__["_dark_mode"] = ui.dark_mode(dark)
     ui.page_title(f"{title} · {c.name}")
     about = _about_dialog()
 
-    with (
-        ui.left_drawer(value=None, fixed=True, bordered=True)
-        .props(
-            'show-if-above :breakpoint="1023" :width="232" :mini-width="72" '
-            ':mini="$q.screen.width >= 1024 && $q.screen.width < 1200"'
-        )
-        .classes("p-3") as drawer
-    ):
-        with ui.row().classes("items-center gap-2 px-2 py-3 no-wrap"):
-            ui.icon(c.icon, size="24px").classes("accent")
-            ui.label(c.name).classes("t16 w600 wordmark-text")
-        with ui.column().classes("gap-1 w-full mt-2"):
-            for item in c.nav:
-                cls = "nav-item" + (" active" if item.path == active else "")
-                with ui.link(target=item.path).classes(cls).props(f'aria-label="{item.label}"') as link:
-                    ui.icon(item.icon)
-                    ui.label(item.label).classes("nav-label")
-                link.tooltip(item.label)
+    with ui.header(fixed=False).classes("q-pa-none"):
+        with ui.element("div").classes("topbar"):
+            ui.link(c.name, "/").classes("wordmark").props('aria-label="FlowSight home"')
+            with ui.element("nav").classes("nav").props('aria-label="Main"'):
+                for item in c.nav:
+                    link = ui.link(item.label, item.path).classes(
+                        "nav-link" + (" active" if item.path == active else "")
+                    )
+                    if item.path == active:
+                        link.props('aria-current="page"')
+                ui.element("span").classes("nav-underline")
+            with ui.element("div").classes("topbar-tools"):
+                toggle = (
+                    button("Dark" if not dark else "Light").props("flat no-caps dense unelevated").classes("linkbtn")
+                )
+                toggle.props('aria-label="Switch between light and dark theme"')
 
-    with ui.header(fixed=True).classes("px-4 py-2 items-center no-wrap gap-3"):
-        ui.button(icon="menu", on_click=drawer.toggle).props('flat round dense aria-label="Open menu"').classes("lt-md")
-        with ui.column().classes("gap-0 min-w-0 grow"):
-            ui.label(title).classes("t16 w600 text1 ellipsis")
-            ui.label(description).classes("t12 text2 ellipsis gt-xs")
-        toggle = (
-            ui.button(icon="light_mode" if dark else "dark_mode")
-            .props('flat round dense aria-label="Toggle dark or light theme"')
-            .classes("text1")
-            .tooltip("Toggle dark / light")
-        )
+                def flip() -> None:
+                    new = not is_dark()
+                    _apply_dark(new)
+                    toggle.set_text("Light" if new else "Dark")
 
-        def flip() -> None:
-            new = not is_dark()
-            _apply_dark(new)
-            toggle.props(f"icon={'light_mode' if new else 'dark_mode'}")
-
-        toggle.on_click(flip)
-        ui.button("About this project", icon="info", on_click=about.open).props("flat no-caps dense").classes(
-            "text1 gt-xs"
-        )
-        ui.button(icon="info", on_click=about.open).props('flat round dense aria-label="About this project"').classes(
-            "text1 xs"
-        ).tooltip("About this project")
-        ui.button(icon="code", on_click=lambda: ui.navigate.to(c.github_url, new_tab=True)).props(
-            'flat round dense aria-label="Open GitHub repository"'
-        ).classes("text1").tooltip("GitHub repository")
-
+                toggle.on_click(flip)
+                button("About", on_click=about.open).props(
+                    "flat no-caps dense unelevated aria-label='About this project'"
+                ).classes("linkbtn")
+    ui.run_javascript(NAV_JS)
     yield
-
-
-def json_attr(obj: Any) -> str:
-    return json.dumps(obj).replace('"', "&quot;")

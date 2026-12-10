@@ -36,7 +36,7 @@ Synthetic, seed 42 (`python -m scripts.seed`): 36,661 orders, 35,711 shipments, 
 
 | Check | Result |
 |---|---|
-| `pytest` | 47 tests pass (8 API tests run against Neon, the rest need no database) |
+| `pytest` | 57 pass, 2 skipped (API tests that need a database run when `.env` is present); 8 browser tests in `tests/e2e` run with `E2E_BASE_URL` set |
 | `ruff check` | clean |
 | Memory (local, after loading all pages, an agent run and the ChromaDB embedding model) | about 276 MB peak, under Render's 512 MB |
 | Live URL | `/health`, all pages, `/docs`, KPI API, SSE stream and cached answers verified with curl on Render |

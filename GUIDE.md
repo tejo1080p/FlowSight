@@ -10,13 +10,18 @@ FlowSight is that tool. The hard part is not calling an LLM. The hard part is ma
 
 ## 2. What the app does (screen by screen)
 
-- **Home:** one line of value, three real measured numbers (accuracy, speed, attacks blocked) and a four-step "how it works" strip. "Try the demo" opens Ask.
-- **Ask:** type a question (or click one of six examples). A step list fills in live: Planning, Writing SQL, Running query, Checking answer, each with a tick and a timing. Then a card with four tabs: **Answer** (plain-language answer plus key points), **SQL** (formatted, with a copy button and a "Read-only query guard" badge), **Data** (sortable table), **Chart** (bar or line chosen automatically). Follow-up question chips appear underneath. Past questions are kept on the left (per browser).
-- **KPIs:** filters for date range and region. Four stat cards (revenue, gross margin %, on-time delivery %, inventory turnover) and four monthly trend charts. All computed by fixed SQL, no AI, so the numbers are exact and fast.
-- **Risk:** an AI briefing (headline plus actions), three stat cards, a heatmap of late-shipment % by supplier and month, a ranked supplier table (click a row for a drawer with details and a trend), anomaly flags, and the list of items at or below reorder level.
+The interface is Swiss minimal: a top bar with the wordmark and text links (Ask, KPIs, Risk, Reports; the active one is underlined in red), a 12-column grid, giant numerals, and no cards, only rules and whitespace. Light is the default; "Dark" in the top bar switches.
+
+- **Home:** a large headline, three real measured numbers (accuracy, speed, attacks blocked) and a four-step "how it works" row. "Try the demo" opens Ask.
+- **Ask:** one large underlined line for the question, with six numbered examples and your past questions beside it. A numbered step list fills in live (`01 Planning 2.0 s`, `02 Writing SQL`, `03 Running query`, `04 Checking answer`). The answer appears as a headline sentence, then numbered key points, then three columns: **SQL** (monospace, copy link), **Data** (sortable table) and **Chart** (bar or line chosen automatically, the key bar or latest point in red). Follow-up questions are listed underneath.
+- **KPIs:** date range and region filters, then four giant numbers (revenue, gross margin %, on-time delivery %, inventory turnover), each with a comparison to the previous month, and four trend charts in black with the latest point in red. All computed by fixed SQL, no AI.
+- **Risk:** an AI briefing (headline plus numbered actions), three figures, a heatmap of late-shipment % by supplier and month (one red at rising strength), a hairline supplier table where only severity carries red (click a row for a side panel), anomaly flags and the items at or below reorder level.
 - **Reports:** "Generate weekly report" builds a Markdown report (numbers from SQL, wording from the LLM), saves it in Postgres, lets you download it, and search all saved reports by meaning.
-- **About this project** (top bar): problem, architecture diagram, stack, real results, links.
+- **About** (top bar): problem, architecture diagram, stack, real results, links.
 - **/docs:** interactive API documentation (FastAPI/OpenAPI).
+
+### Design choices
+Supply-chain managers read tables and numbers all day, so FlowSight uses a Swiss style where typography and a strict grid do the work: Inter Tight for text and numbers, JetBrains Mono for SQL, black on white (or white on near-black) with a single red, `#E30613` (`#FF3B30` in dark). Red is never decoration; it marks the latest data point, the one bar that matters, a high severity or the active page, so the eye goes where the problem is. Interactions are deliberately few: the nav underline slides between pages (150 ms) and content fades in (150 ms), nothing else moves, and `prefers-reduced-motion` turns even that off.
 
 ## 3. Architecture
 

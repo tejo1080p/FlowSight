@@ -4,7 +4,7 @@ Supply-chain managers need answers like "which suppliers caused the most late sh
 
 **Live demo:** https://flowsight-p2yh.onrender.com (free tier: the first load after idle takes about a minute) · **API docs:** `/docs`
 
-![Ask page](docs/screenshots/ask-desktop-dark.png)
+![Ask page](docs/screenshots/ask-desktop-light.png)
 ![Risk page](docs/screenshots/risk-desktop-dark.png)
 
 ## Results
@@ -14,7 +14,7 @@ Supply-chain managers need answers like "which suppliers caused the most late sh
 | Text-to-SQL accuracy on 25 hand-checked questions | 25 / 25 (24 on the first attempt) |
 | Median answer time (live LLM, no cache) | 10.7 s |
 | Unsafe queries blocked by the SQL guard | 21 / 21 |
-| Tests | 47 passing |
+| Tests | 57 passing, plus 8 browser tests (run against a live URL) |
 
 Details, commands and limits are in [RESULTS.md](RESULTS.md). Full teaching guide: [GUIDE.md](GUIDE.md).
 
